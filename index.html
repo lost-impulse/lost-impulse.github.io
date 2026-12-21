@@ -142,6 +142,21 @@ path.c.target{fill:var(--gold);animation:blink .8s ease-in-out 4}
 .p3 .medal{background:linear-gradient(#ff8a3d,#d4471a);color:#fff;text-shadow:0 2px 0 #8a2a0b}
 .pscore{font-weight:900}
 .mypl{background:rgba(0,0,0,.3);padding:10px 18px;border-radius:8px;font-size:20px}
+.settings.cont .classiconly{display:none}
+.settings:not(.cont) .contonly{display:none}
+path.c.out{fill:#8798d6;stroke:#6f82cf;pointer-events:none}
+path.c.flash{fill:#ffd23f}
+.pill{background:rgba(0,0,0,.25);padding:8px 12px;border-radius:6px;font-size:20px;white-space:nowrap;font-weight:900}
+.pill.bad{background:var(--red)}
+.prow{display:flex;align-items:center;gap:14px;background:var(--navy);border-radius:8px;padding:10px 14px;animation:slide .3s both}
+.prow.off{opacity:.5}
+.prow .av{width:44px;height:44px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;flex:none}
+.prow .nm{width:clamp(110px,22vw,260px);font-size:clamp(18px,2.4vw,26px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .bar{flex:1;height:22px;background:rgba(255,255,255,.12);border-radius:11px;overflow:hidden}
+.prow.fin .bar{background:#e4e8f5}
+.prow .bar i{display:block;height:100%;background:var(--green);transition:width .4s}
+.prow .st{min-width:150px;text-align:right;font-size:clamp(15px,2vw,22px)}
+.prow.fin{background:#fff;color:#333}
 @media (max-width:640px){.rowp .nm,.rowp .sc{padding:0 14px}.bbar .switch span{display:none}}
 </style>
 </head>
@@ -181,7 +196,7 @@ path.c.target{fill:var(--gold);animation:blink .8s ease-in-out 4}
 <!-- INTRO (host + player) -->
 <section id="s-intro" class="screen center">
   <div class="muted" id="intro-round" style="font-size:20px">Round 1 of 10</div>
-  <div style="font-size:clamp(18px,3vw,28px)">Find this country:</div>
+  <div style="font-size:clamp(18px,3vw,28px)" id="intro-prompt">Find this country:</div>
   <div class="titlebox big" id="intro-country">—</div>
   <div class="countdown" id="intro-num">3</div>
   <div class="introbar"><i id="intro-bar"></i></div>
@@ -218,6 +233,27 @@ path.c.target{fill:var(--gold);animation:blink .8s ease-in-out 4}
   <div class="podium" id="podium"></div>
 </section>
 
+<!-- PLAYER: CONTINENT -->
+<section id="s-cplay" class="screen game">
+  <div class="gtop">
+    <div class="pill" id="c-prog">0/0</div>
+    <div class="titlebox" id="c-country">—</div>
+    <div class="pill" id="c-mist">✗ 0</div>
+    <div class="pill" id="c-time">0:00</div>
+  </div>
+  <div class="mapwrap pick" id="c-map">
+    <div class="toast" id="c-toast"></div>
+    <div class="zoomctl"><button data-z="1.6">+</button><button data-z="0.625">−</button></div>
+  </div>
+</section>
+
+<!-- HOST: CONTINENT PROGRESS -->
+<section id="s-hcont" class="screen board">
+  <div class="titlebox" id="hc-title">Europe</div>
+  <div style="font-size:clamp(28px,5vw,54px);font-weight:900" id="hc-time">0:00</div>
+  <div class="rows" id="hc-rows" style="margin-top:0"></div>
+</section>
+
 <!-- HOST: LOBBY -->
 <section id="s-hlobby" class="screen lobby">
   <div class="pinbar">
@@ -229,11 +265,13 @@ path.c.target{fill:var(--gold);animation:blink .8s ease-in-out 4}
     </div>
   </div>
   <div class="err" id="h-err"></div>
-  <div class="settings">
-    <label>Rounds<select id="set-rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
-    <label>Time per country<select id="set-time"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option></select></label>
-    <label>Difficulty<select id="set-diff"><option value="easy">Easy</option><option value="mixed" selected>Mixed</option><option value="hard">Hard</option></select></label>
-    <label class="switch" style="flex-direction:row;font-size:15px;align-self:center"><input type="checkbox" class="autosw"><i></i><span>Auto mode</span></label>
+  <div class="settings" id="settings">
+    <label>Mode<select id="set-mode"><option value="classic">Find the country</option><option value="cont">Continent challenge</option></select></label>
+    <label class="contonly">Continent<select id="set-cont"><option value="europe">Europe</option><option value="asia">Asia</option><option value="africa">Africa</option><option value="namerica">North America</option><option value="samerica">South America</option><option value="americas">All Americas</option></select></label>
+    <label class="classiconly">Rounds<select id="set-rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+    <label class="classiconly">Time per country<select id="set-time"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option></select></label>
+    <label class="classiconly">Difficulty<select id="set-diff"><option value="easy">Easy</option><option value="mixed" selected>Mixed</option><option value="hard">Hard</option></select></label>
+    <label class="switch classiconly" style="flex-direction:row;font-size:15px;align-self:center"><input type="checkbox" class="autosw"><i></i><span>Auto mode</span></label>
   </div>
   <div class="lobbyrow">
     <div class="count"><span id="h-count">0</span> players</div>
@@ -275,7 +313,17 @@ path.c.target{fill:var(--gold);animation:blink .8s ease-in-out 4}
 const EASY = ["Russia","Canada","United States of America","Brazil","Australia","China","India","Argentina","Mexico","Greenland","France","Germany","Spain","Italy","United Kingdom","Japan","Egypt","South Africa","Ukraine","Turkey","Norway","Sweden","Saudi Arabia","Kazakhstan","Indonesia","Poland","Mongolia","Iran","Chile","Peru","Nigeria","Algeria","Portugal","Finland","New Zealand"];
 const HARD = ["Colombia","Venezuela","Bolivia","Paraguay","Uruguay","Ecuador","Cuba","Iceland","Ireland","Greece","Romania","Hungary","Austria","Switzerland","Czechia","Belarus","Netherlands","Belgium","Denmark","Serbia","Bulgaria","Croatia","Slovakia","Lithuania","Latvia","Estonia","Moldova","Georgia","Iraq","Syria","Yemen","Oman","Afghanistan","Pakistan","Uzbekistan","Turkmenistan","Nepal","Bangladesh","Sri Lanka","Myanmar","Thailand","Vietnam","Laos","Cambodia","Malaysia","Philippines","South Korea","North Korea","Papua New Guinea","Morocco","Libya","Tunisia","Mali","Niger","Chad","Sudan","Ethiopia","Somalia","Kenya","Tanzania","Angola","Namibia","Botswana","Zambia","Zimbabwe","Mozambique","Madagascar","Cameroon","Ghana","Dem. Rep. Congo","Senegal","Mauritania"];
 const DISPLAY = {"United States of America":"United States","Dem. Rep. Congo":"DR Congo","Central African Rep.":"Central African Republic","Bosnia and Herz.":"Bosnia and Herzegovina","S. Sudan":"South Sudan","Dominican Rep.":"Dominican Republic","Eq. Guinea":"Equatorial Guinea","Solomon Is.":"Solomon Islands","Falkland Is.":"Falkland Islands","W. Sahara":"Western Sahara","N. Cyprus":"Northern Cyprus","Fr. S. Antarctic Lands":"French Southern Lands","eSwatini":"Eswatini"};
+Object.assign(DISPLAY, {"Macedonia":"North Macedonia","Congo":"Republic of the Congo","Côte d'Ivoire":"Ivory Coast","Bahamas":"The Bahamas","Gambia":"The Gambia"});
 const dn = n => DISPLAY[n] || n;
+const CONTS = {
+  europe:{name:"Europe", box:[-25,34,48,71], list:["Albania","Austria","Belarus","Belgium","Bosnia and Herz.","Bulgaria","Croatia","Cyprus","Czechia","Denmark","Estonia","Finland","France","Germany","Greece","Hungary","Iceland","Ireland","Italy","Latvia","Lithuania","Luxembourg","Macedonia","Moldova","Montenegro","Netherlands","Norway","Poland","Portugal","Romania","Russia","Serbia","Slovakia","Slovenia","Spain","Sweden","Switzerland","Ukraine","United Kingdom"]},
+  asia:{name:"Asia", box:[26,-11,148,56], list:["Afghanistan","Armenia","Azerbaijan","Bangladesh","Bhutan","Brunei","Cambodia","China","Georgia","India","Indonesia","Iran","Iraq","Israel","Japan","Jordan","Kazakhstan","Kuwait","Kyrgyzstan","Laos","Lebanon","Malaysia","Mongolia","Myanmar","Nepal","North Korea","Oman","Pakistan","Philippines","Qatar","Saudi Arabia","South Korea","Sri Lanka","Syria","Tajikistan","Thailand","Timor-Leste","Turkey","Turkmenistan","United Arab Emirates","Uzbekistan","Vietnam","Yemen"]},
+  africa:{name:"Africa", box:[-18,-35,52,37], list:["Algeria","Angola","Benin","Botswana","Burkina Faso","Burundi","Cameroon","Central African Rep.","Chad","Congo","Côte d'Ivoire","Dem. Rep. Congo","Djibouti","Egypt","Eq. Guinea","Eritrea","Ethiopia","Gabon","Gambia","Ghana","Guinea","Guinea-Bissau","Kenya","Lesotho","Liberia","Libya","Madagascar","Malawi","Mali","Mauritania","Morocco","Mozambique","Namibia","Niger","Nigeria","Rwanda","S. Sudan","Senegal","Sierra Leone","Somalia","South Africa","Sudan","Tanzania","Togo","Tunisia","Uganda","Zambia","Zimbabwe","eSwatini"]},
+  namerica:{name:"North America", box:[-168,7,-52,72], list:["Bahamas","Belize","Canada","Costa Rica","Cuba","Dominican Rep.","El Salvador","Guatemala","Haiti","Honduras","Jamaica","Mexico","Nicaragua","Panama","Trinidad and Tobago","United States of America"]},
+  samerica:{name:"South America", box:[-82,-56,-34,13], list:["Argentina","Bolivia","Brazil","Chile","Colombia","Ecuador","Guyana","Paraguay","Peru","Suriname","Uruguay","Venezuela"]}
+};
+CONTS.americas = {name:"the Americas", box:[-168,-56,-30,72], list:CONTS.namerica.list.concat(CONTS.samerica.list)};
+function fmtTime(ms){ const s=Math.floor(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
 const TOPO = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json";
 const MULT = [1, 0.6, 0.3];
 const INTRO_MS = 3000, REVEAL_MS = 3500, AUTO_MS = 5000;
@@ -301,21 +349,26 @@ async function loadWorld(){
 }
 
 /* ---------------- map ---------------- */
-function makeMap(container, onPick){
+function makeMap(container, onPick, opt){
+  opt = opt || {};
   container.querySelectorAll("svg").forEach(s=>s.remove());
   const w = container.clientWidth || 900, h = container.clientHeight || 500;
   const svg = d3.select(container).insert("svg", ":first-child").attr("viewBox", `0 0 ${w} ${h}`).attr("preserveAspectRatio","xMidYMid meet");
-  const proj = d3.geoNaturalEarth1().fitExtent([[10,10],[w-10,h-10]], {type:"FeatureCollection", features:world});
+  const b = opt.box;
+  const fitObj = b ? {type:"MultiPoint", coordinates:[[b[0],b[1]],[b[2],b[3]],[b[0],b[3]],[b[2],b[1]],[(b[0]+b[2])/2,b[1]],[(b[0]+b[2])/2,b[3]]]} : {type:"FeatureCollection", features:world};
+  const proj = (b ? d3.geoMercator() : d3.geoNaturalEarth1()).fitExtent([[10,10],[w-10,h-10]], fitObj);
   const path = d3.geoPath(proj);
   const g = svg.append("g");
-  const paths = g.selectAll("path").data(world).join("path").attr("class","c").attr("d", path);
+  const base = d => "c"+(opt.active && !opt.active.has(d.properties.name) ? " out" : "");
+  const paths = g.selectAll("path").data(world).join("path").attr("class",base).attr("d", path);
   if(onPick) paths.on("click", (ev,d)=>onPick(d.properties.name));
-  const zoom = d3.zoom().scaleExtent([1,14]).translateExtent([[0,0],[w,h]]).on("zoom", ev=>g.attr("transform", ev.transform));
+  const zoom = d3.zoom().scaleExtent([1,14]).translateExtent(b ? [[-w,-h],[2*w,2*h]] : [[0,0],[w,h]]).on("zoom", ev=>g.attr("transform", ev.transform));
   svg.call(zoom).on("dblclick.zoom", null);
   container.querySelectorAll(".zoomctl button").forEach(b=>{ b.onclick = ()=>svg.transition().duration(250).call(zoom.scaleBy, +b.dataset.z); });
   return {
     mark(name, cls){ paths.filter(d=>d.properties.name===name).classed(cls,true).raise(); },
-    reset(){ paths.attr("class","c"); svg.call(zoom.transform, d3.zoomIdentity); },
+    reset(){ paths.attr("class",base); svg.call(zoom.transform, d3.zoomIdentity); },
+    unmark(name, cls){ paths.filter(d=>d.properties.name===name).classed(cls,false); },
     focus(name){
       const f = world.find(d=>d.properties.name===name); if(!f) return;
       const [[x0,y0],[x1,y1]] = path.bounds(f);
@@ -371,9 +424,10 @@ function pub(bus, topic, msg){ if(bus) bus.publish(topic, msg); }
 
 /* ---------------- shared screens ---------------- */
 let introTimer = 0;
-function showIntro(round, total, target){
-  $("#intro-round").textContent = "Round "+(round+1)+" of "+total;
-  $("#intro-country").textContent = dn(target);
+function showIntro(round, total, target, custom){
+  $("#intro-round").textContent = custom ? custom.top : "Round "+(round+1)+" of "+total;
+  $("#intro-prompt").textContent = custom ? custom.prompt : "Find this country:";
+  $("#intro-country").textContent = custom ? custom.big : dn(target);
   const bar = $("#intro-bar"); bar.classList.remove("go"); void bar.offsetWidth; bar.classList.add("go");
   let n = 3; $("#intro-num").textContent = n;
   clearInterval(introTimer); introTimer = setInterval(()=>{ n--; if(n<=0) clearInterval(introTimer); else $("#intro-num").textContent = n; }, 1000);
@@ -399,13 +453,13 @@ function showPodium(ranks, total, myId){
     const r = ranks[i]; const col = el("div","pcol "+cls);
     if(r){
       const blk = el("div","pblock");
-      blk.append(el("div","medal",String(i+1)), el("div","pscore",String(r.s)), el("div","", r.c+" out of "+total));
+      blk.append(el("div","medal",String(i+1)), el("div","pscore", r.a!=null ? r.a : String(r.s)), el("div","", r.b!=null ? r.b : r.c+" out of "+total));
       col.append(el("div","pname",r.n), blk);
     }
     pod.append(col);
   });
   const mine = $("#pod-mine"); const k = myId ? ranks.findIndex(r=>r.id===myId) : -1;
-  if(k>=0){ mine.textContent = "You finished "+ordinal(k+1)+" with "+ranks[k].s+" points"; mine.style.display="block"; } else mine.style.display="none";
+  if(k>=0){ mine.textContent = "You finished "+ordinal(k+1)+" · "+(ranks[k].a!=null ? ranks[k].a+" · "+ranks[k].b : ranks[k].s+" points"); mine.style.display="block"; } else mine.style.display="none";
   show("s-podium");
 }
 
@@ -461,7 +515,7 @@ function onPlayerMsg(m){
     if(m.pid!==P.pid) return;
     P.welcomed = true; P.name = m.name || P.name;
     $("#join-err").textContent=""; $("#wait-name").textContent = P.name;
-    $("#wait-msg").textContent = m.phase==="lobby" ? "See your nickname on screen?" : "Game in progress — you'll join at the next country!";
+    $("#wait-msg").textContent = m.phase==="lobby" ? "See your nickname on screen?" : "Game in progress — you'll join in a moment!";
     show("s-wait"); return;
   }
   if(!P.welcomed) return;
@@ -472,7 +526,8 @@ function onPlayerMsg(m){
   else if(m.t==="round"){ if(P.round && P.round.round===m.round && P.round.g===m.g) return; P.seenKey=key; startPlayerRound(m); }
   else if(m.t==="reveal"){ P.seenKey=key; playerReveal(m); }
   else if(m.t==="board"){ P.seenKey=key; showBoard(P.ranks, P.pid); }
-  else if(m.t==="end"){ P.seenKey=key; stopTimer(); showPodium(m.ranks||[], m.total, P.pid); }
+  else if(m.t==="cstart"){ if(C.g===m.g && (C.active || C.started)) return; P.seenKey=key; startCont(m); }
+  else if(m.t==="end"){ C.active=false; clearInterval(C.tick); P.seenKey=key; stopTimer(); showPodium(m.ranks||[], m.total, P.pid); }
 }
 
 function startPlayerRound(m){
@@ -539,11 +594,67 @@ function playerReveal(m){
   resultScreen(ok ? "ok" : "no", parts);
 }
 
+/* ---------------- PLAYER: continent challenge ---------------- */
+const C = { g:null, active:false, started:false, order:[], idx:0, mist:0, t0:0, tick:0, map:null, lastSent:0, sendT:0 };
+function startCont(m){
+  const cont = CONTS[m.cont]; if(!cont) return;
+  C.g = m.g; C.order = (m.order||[]).filter(n=>cont.list.includes(n));
+  C.idx = 0; C.mist = 0; C.active = false; C.started = true;
+  showIntro(0,0,null,{top:"Continent challenge", prompt:"Find every country in", big:cont.name});
+  const begin = ()=>{
+    show("s-cplay");
+    C.map = makeMap($("#c-map"), contPick, {box:cont.box, active:new Set(cont.list)});
+    C.t0 = performance.now(); C.active = true;
+    clearInterval(C.tick); C.tick = setInterval(()=>{ if(C.active) $("#c-time").textContent = fmtTime(performance.now()-C.t0); }, 250);
+    renderContPlayer();
+  };
+  setTimeout(()=>{ if(!world) loadWorld().then(begin); else begin(); }, INTRO_MS);
+}
+function renderContPlayer(){
+  $("#c-prog").textContent = C.idx+"/"+C.order.length;
+  $("#c-mist").textContent = "✗ "+C.mist; $("#c-mist").classList.toggle("bad", C.mist>0);
+  $("#c-country").textContent = C.idx<C.order.length ? dn(C.order[C.idx]) : "Done!";
+}
+function ctoast(text, cls){ const t=$("#c-toast"); t.textContent=text; t.className="toast show "+cls; clearTimeout(ctoast._t); ctoast._t=setTimeout(()=>t.classList.remove("show"),1100); }
+function contPick(name){
+  if(!C.active || C.idx>=C.order.length) return;
+  const target = C.order[C.idx];
+  const pos = C.order.indexOf(name);
+  if(pos>=0 && pos < C.idx) return;                 // already done
+  if(name===target){ C.map.mark(name,"right"); ctoast("✓ "+dn(name),"good"); }
+  else {
+    C.mist++; C.map.mark(target,"wrong");
+    C.map.mark(name,"flash"); setTimeout(()=>C.map.unmark(name,"flash"), 500);
+    ctoast("✗ That's "+dn(name),"bad");
+  }
+  C.idx++; renderContPlayer();
+  if(C.idx>=C.order.length) finishCont(); else sendProg();
+}
+function sendProg(){
+  const now = Date.now();
+  const doSend = ()=>{ C.lastSent = Date.now(); pub(P.client, T(urlCode,"up"), {t:"cprog", pid:P.pid, g:C.g, done:C.idx, mist:C.mist}); };
+  clearTimeout(C.sendT);
+  if(now - C.lastSent > 3000) doSend(); else C.sendT = setTimeout(doSend, 3000 - (now - C.lastSent));
+}
+function finishCont(){
+  C.active = false; clearInterval(C.tick); clearTimeout(C.sendT);
+  const ms = Math.round(performance.now()-C.t0);
+  $("#c-time").textContent = fmtTime(ms);
+  const msg = {t:"cdone", pid:P.pid, g:C.g, ms, mist:C.mist, n:C.order.length};
+  pub(P.client, T(urlCode,"up"), msg);
+  setTimeout(()=>pub(P.client, T(urlCode,"up"), msg), 1500);
+  setTimeout(()=>{
+    if(P.seenKey.startsWith("end")) return;
+    resultScreen(C.mist===0 ? "ok" : "wait", [el("div","big","Finished!"), el("div","pts","⏱ "+fmtTime(ms)), el("div","pts","✗ "+C.mist+(C.mist===1?" mistake":" mistakes")), el("div","place","Waiting for the others…")]);
+  }, 1500);
+}
+
 /* =====================================================================
    HOST
    ===================================================================== */
 const H = { client:null, chk:0, allT:0, code:"", players:new Map(), phase:"lobby", g:0, round:-1, order:[], dur:20, total:10, answers:new Map(), timer:null, raf:0, map:null, roundStart:0, auto:false, next:0, cd:0, ranks:[] };
 
+$("#set-mode").addEventListener("change", ()=>$("#settings").classList.toggle("cont", $("#set-mode").value==="cont"));
 document.querySelectorAll(".autosw").forEach(sw=>sw.addEventListener("change", ()=>{
   H.auto = sw.checked; document.querySelectorAll(".autosw").forEach(o=>o.checked=H.auto);
   if(H.phase==="board"){ if(H.auto) armAuto(); else cancelAuto(); }
@@ -574,7 +685,7 @@ function checkOnline(){
     if(on!==p.online){ p.online=on; changed=true; }
     if(!on && H.phase==="lobby"){ H.players.delete(k); changed=true; }
   }
-  if(changed){ renderLobby(); renderAnswers(); maybeAllAnswered(); }
+  if(changed){ renderLobby(); renderAnswers(); maybeAllAnswered(); renderContHost(); maybeContDone(); }
 }
 function send(p, msg){ pub(H.client, T(H.code,"p-"+p.pid), msg); }
 function broadcast(msg, twice){ msg.g = H.g; pub(H.client, T(H.code,"down"), msg); if(twice) setTimeout(()=>pub(H.client, T(H.code,"down"), msg), 1200); }
@@ -600,8 +711,16 @@ function hostMsg(m){
       H.players.set(pid,p);
     }
     send(p, {t:"welcome", pid, name:p.name, phase:H.phase});
+    if((H.phase==="cont"||H.phase==="cintro") && !p.cfin){ setTimeout(()=>send(p, {t:"cstart", g:H.g, cont:H.cont, order:H.order}), 600); }
     if(H.phase==="round"){ const remaining = H.dur*1000 - (performance.now()-H.roundStart); if(remaining>2000 && !H.answers.has(pid)) setTimeout(()=>send(p, {t:"round", g:H.g, round:H.round, total:H.total, target:H.order[H.round], duration:H.dur, remaining:Math.round(remaining-600)}), 600); }
     renderLobby(); renderAnswers();
+  }
+  else if(m.t==="cprog" || m.t==="cdone"){
+    const p = H.players.get(pid);
+    if(!p || H.phase!=="cont" || m.g!==H.g || p.cfin) return;
+    if(m.t==="cprog"){ p.cdone = Math.max(p.cdone||0, Math.min(H.order.length, m.done|0)); p.cmist = Math.max(0, m.mist|0); }
+    else { p.cfin = true; p.cdone = H.order.length; p.cmist = Math.max(0, m.mist|0); p.cms = Math.max(0, +m.ms||0); }
+    renderContHost(); maybeContDone();
   }
   else if(m.t==="answer"){
     const p = H.players.get(pid);
@@ -626,6 +745,7 @@ function renderAnswers(){ $("#h-ans").textContent = H.answers.size; }
 
 $("#btn-start").onclick = async ()=>{
   await loadWorld();
+  if($("#set-mode").value==="cont"){ startContHost(); return; }
   const names = new Set(world.map(f=>f.properties.name));
   const diff = $("#set-diff").value;
   const pool = (diff==="easy"?EASY: diff==="hard"?HARD: EASY.concat(HARD)).filter(n=>names.has(n));
@@ -633,7 +753,7 @@ $("#btn-start").onclick = async ()=>{
   H.dur = +$("#set-time").value;
   H.order = shuffle(pool).slice(0, H.total);
   for(const p of H.players.values()){ p.score=0; p.last=0; p.correct=0; p.prevRank=999; }
-  H.g++; H.round = -1;
+  H.mode = "classic"; H.g++; H.round = -1;
   $("#h-bbar").style.display = "flex";
   nextRound();
 };
@@ -712,11 +832,65 @@ function endGame(){
   const ranks = computeRanks();
   broadcast({t:"end", total:H.total, ranks}, true);
   showPodium(ranks, H.total, null);
-  setNext("Play again", ()=>{
-    H.phase="lobby"; setNext(null); $("#h-bbar").style.display="none";
-    for(const [k,p] of H.players) if(!p.online) H.players.delete(k);
-    broadcast({t:"lobby"}); renderLobby(); show("s-hlobby");
+  setNext("Play again", backToLobby);
+}
+function startContHost(){
+  H.mode = "cont"; H.cont = $("#set-cont").value;
+  const cont = CONTS[H.cont];
+  const names = new Set(world.map(f=>f.properties.name));
+  H.order = shuffle(cont.list.filter(n=>names.has(n)));
+  H.total = H.order.length;
+  for(const p of H.players.values()){ p.cdone=0; p.cmist=0; p.cms=0; p.cfin=false; }
+  H.g++; H.phase = "cintro";
+  $("#h-bbar").style.display = "flex"; $("#bb-round").textContent = cont.name;
+  broadcast({t:"cstart", cont:H.cont, order:H.order}, true);
+  showIntro(0,0,null,{top:"Continent challenge", prompt:"Find every country in", big:cont.name});
+  setNext(null);
+  clearTimeout(H.timer); H.timer = setTimeout(()=>{
+    H.phase = "cont"; H.cstart = performance.now();
+    $("#hc-title").textContent = cont.name+" · "+H.total+" countries";
+    show("s-hcont"); renderContHost();
+    clearInterval(H.ctick); H.ctick = setInterval(()=>{ $("#hc-time").textContent = fmtTime(performance.now()-H.cstart); }, 250);
+    setNext("End game", endCont);
+  }, INTRO_MS);
+}
+function contRanks(){
+  const list = [...H.players.values()].sort((a,b)=>
+    (b.cfin-a.cfin) || (a.cfin&&b.cfin ? (a.cmist-b.cmist)||(a.cms-b.cms) : (b.cdone-a.cdone)||(a.cmist-b.cmist)) || a.name.localeCompare(b.name));
+  return list.map(p=>({id:p.pid, n:p.name, s:p.cdone, c:p.cdone,
+    a: p.cfin ? "⏱ "+fmtTime(p.cms) : p.cdone+" / "+H.total,
+    b: p.cmist+(p.cmist===1?" mistake":" mistakes")}));
+}
+function renderContHost(){
+  if(H.phase!=="cont") return;
+  const rows = $("#hc-rows"); rows.replaceChildren();
+  contRanks().forEach(r=>{
+    const p = H.players.get(r.id);
+    const row = el("div","prow"+(p.cfin?" fin":"")+(p.online?"":" off"));
+    const av = el("div","av",(r.n||"?").slice(0,1).toUpperCase()); av.style.background = hashColor(r.n); av.style.color="#fff";
+    const bar = el("div","bar"); const fill = el("i"); fill.style.width = (100*(p.cdone||0)/H.total)+"%"; bar.append(fill);
+    row.append(av, el("div","nm",r.n), bar, el("div","st", (p.cfin ? "⏱ "+fmtTime(p.cms) : (p.cdone||0)+"/"+H.total)+" · ✗ "+(p.cmist||0)));
+    rows.append(row);
   });
+}
+function maybeContDone(){
+  if(H.phase!=="cont") return;
+  const online = [...H.players.values()].filter(p=>p.online);
+  if(online.length && online.every(p=>p.cfin)){ clearTimeout(H.allT); H.allT = setTimeout(endCont, 2000); }
+}
+function endCont(){
+  if(H.phase!=="cont") return;
+  clearInterval(H.ctick); clearTimeout(H.allT);
+  H.phase = "end"; setNext(null);
+  const ranks = contRanks();
+  broadcast({t:"end", total:H.total, ranks}, true);
+  showPodium(ranks, H.total, null);
+  setNext("Play again", backToLobby);
+}
+function backToLobby(){
+  H.phase="lobby"; H.mode="classic"; setNext(null); $("#h-bbar").style.display="none";
+  for(const [k,p] of H.players) if(!p.online) H.players.delete(k);
+  broadcast({t:"lobby"}); renderLobby(); show("s-hlobby");
 }
 window.addEventListener("beforeunload", e=>{ if(H.client && H.phase!=="lobby" && H.phase!=="end"){ e.preventDefault(); e.returnValue=""; } });
 }
