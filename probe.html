@@ -1,8 +1,0 @@
-<!DOCTYPE html><html><body><pre id=o>testing…</pre><script>
-const urls=["wss://mqtt.eclipseprojects.io:443/mqtt","wss://mqtt.eclipseprojects.io/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt","wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://0.peerjs.com/peerjs?key=peerjs&id=probe"+Math.random().toString(36).slice(2)+"&token=x","wss://ws.postman-echo.com/raw","wss://echo.websocket.org"];
-const o=document.getElementById('o');const r={};
-urls.forEach(u=>{r[u]="…";let ws;try{ws=new WebSocket(u,u.includes("mqtt")?["mqtt"]:undefined);}catch(e){r[u]="ERR "+e;return;}
-const t=setTimeout(()=>{r[u]="TIMEOUT";ws.close();show()},9000);
-ws.onopen=()=>{clearTimeout(t);r[u]="OPEN";show();ws.close()};ws.onerror=()=>{clearTimeout(t);if(r[u]==="…")r[u]="ERROR";show()}});
-function show(){o.textContent=urls.map(u=>r[u]+"  "+u).join("\n")}show();
-</script></body></html>
