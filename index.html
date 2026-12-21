@@ -261,7 +261,7 @@ function makeMap(container, onPick){
 
 
 /* ---------------- network (MQTT over WebSocket) ---------------- */
-const BROKERS = ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+const BROKERS = ["wss://mqtt.eclipseprojects.io:443/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
 const ROOT = "findcountry-v1/";
 function connectBroker(idx, onReady, onFail){
   let done=false;
