@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Find the Country! – Class Geography Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#16113a; --bg2:#231a5c; --card:#2d2470; --ink:#fff; --muted:#b9b2e8;
+  --pink:#ff3d7f; --yellow:#ffc531; --green:#2bd67b; --blue:#3fa9ff; --red:#ff4d4d;
+  --sea:#1b3f73; --land:#e9e4ff; --landH:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Nunito,system-ui,sans-serif;background:radial-gradient(circle at 20% 0%,#3a2a8f 0,var(--bg) 55%) fixed;color:var(--ink);overflow-x:hidden}
+h1,h2,h3,.big{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;letter-spacing:.5px}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:14px 22px;font-weight:800;font-size:18px;color:#fff;background:var(--pink);box-shadow:0 5px 0 #b0124c;transition:transform .08s}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #b0124c}
+button.alt{background:var(--blue);box-shadow:0 5px 0 #1769b8}
+button.ghost{background:transparent;box-shadow:none;border:2px solid var(--muted);color:var(--muted);padding:10px 16px;font-size:15px}
+button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;font-size:20px;padding:14px 16px;border-radius:12px;border:3px solid transparent;background:#fff;color:#1a1440;font-weight:800;outline:none;width:100%}
+input:focus{border-color:var(--yellow)}
+.screen{display:none;min-height:100vh}
+.screen.on{display:flex}
+.center{flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:18px;text-align:center}
+.logo{font-size:clamp(42px,8vw,84px);line-height:1;text-shadow:0 6px 0 rgba(0,0,0,.35)}
+.logo span{color:var(--yellow)}
+.sub{color:var(--muted);font-size:18px}
+.card{background:var(--card);border-radius:20px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:min(440px,100%);display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;align-items:center}
+.muted{color:var(--muted)}
+.err{color:#ffb3b3;font-weight:700;min-height:1.2em}
+/* host lobby */
+.lobby{flex-direction:column;padding:24px;gap:20px;align-items:center}
+.joinbox{display:flex;gap:24px;align-items:center;background:#fff;color:#1a1440;border-radius:20px;padding:18px 24px;flex-wrap:wrap;justify-content:center;max-width:100%}
+.joinbox .lbl{font-weight:800;color:#6a63a0;font-size:15px;text-transform:uppercase;letter-spacing:1px}
+.joinbox .link{font-weight:800;font-size:clamp(14px,2vw,20px);word-break:break-all;max-width:520px}
+.joinbox .code{font-family:"Lilita One";font-size:54px;letter-spacing:4px;line-height:1}
+.qr svg{width:150px;height:150px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1000px}
+.chip{background:var(--bg2);border:2px solid #4b3fa8;border-radius:999px;padding:8px 16px;font-weight:800;font-size:18px;animation:pop .3s}
+.chip.off{opacity:.4}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.settings{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:end}
+.settings label{display:flex;flex-direction:column;gap:6px;font-weight:800;color:var(--muted);font-size:14px;text-align:left}
+.settings select{width:150px;font-size:17px;padding:10px}
+/* game */
+.game{flex-direction:column;height:100vh;min-height:0}
+.topbar{display:flex;align-items:center;gap:14px;padding:12px 16px;background:rgba(0,0,0,.25)}
+.topbar .q{flex:1;text-align:center}
+.topbar .q small{display:block;color:var(--muted);font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1px}
+.topbar .q .big{font-size:clamp(26px,5vw,48px);line-height:1.05;color:var(--yellow)}
+.pill{background:var(--bg2);padding:8px 14px;border-radius:999px;font-weight:800;white-space:nowrap}
+.hearts{font-size:22px;letter-spacing:2px;white-space:nowrap}
+.timer{height:10px;background:rgba(255,255,255,.12)}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--green),var(--yellow));transform-origin:left;}
+.mapwrap{flex:1;position:relative;min-height:0;background:var(--sea);overflow:hidden}
+.mapwrap svg{width:100%;height:100%;display:block;touch-action:none}
+path.c{fill:var(--land);stroke:#5b52a8;stroke-width:.7;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .15s}
+.pick path.c:hover{fill:var(--yellow)}
+path.c.wrong{fill:var(--red)}
+path.c.right{fill:var(--green)}
+path.c.target{fill:var(--green);animation:blink 1s ease-in-out 3}
+@keyframes blink{50%{fill:var(--yellow)}}
+.zoomctl{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px}
+.zoomctl button{width:46px;height:46px;padding:0;font-size:26px;border-radius:50%;background:var(--bg2);box-shadow:0 3px 0 #0c0826}
+.toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:10px 20px;border-radius:999px;font-weight:800;font-size:20px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+.toast.show{opacity:1}
+.toast.bad{background:var(--red)}
+.toast.good{background:var(--green)}
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(22,17,58,.55);backdrop-filter:blur(2px);padding:16px}
+.overlay.on{display:flex}
+.result{background:var(--card);border-radius:20px;padding:22px 26px;text-align:center;min-width:260px;max-width:420px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.result .big{font-size:40px}
+.result .pts{font-family:"Lilita One";font-size:56px;color:var(--yellow)}
+.good-t{color:var(--green)} .bad-t{color:var(--red)}
+/* host side panels */
+.split{flex:1;display:flex;min-height:0}
+.side{width:340px;max-width:40vw;background:rgba(0,0,0,.25);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.board{display:flex;flex-direction:column;gap:6px}
+.board .r{display:flex;align-items:center;gap:10px;background:var(--bg2);border-radius:12px;padding:8px 12px;font-weight:800}
+.board .r .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .r .rk{width:28px;color:var(--muted)}
+.board .r .plus{color:var(--green);font-size:14px}
+.board .r .plus.z{color:var(--muted)}
+.answered{font-size:42px;font-family:"Lilita One";color:var(--yellow)}
+/* podium */
+.podium{display:flex;align-items:flex-end;gap:12px;justify-content:center;margin:10px 0}
+.podium .p{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(180px,28vw)}
+.podium .p .nm{font-weight:800;font-size:20px;word-break:break-word}
+.podium .p .blk{width:100%;border-radius:12px 12px 0 0;display:flex;align-items:flex-start;justify-content:center;font-family:"Lilita One";font-size:44px;padding-top:8px}
+.p1 .blk{height:190px;background:var(--yellow);color:#4a3500}
+.p2 .blk{height:140px;background:#d7d3f5;color:#3b3570}
+.p3 .blk{height:105px;background:#ff9a5c;color:#5a2500}
+.note{background:rgba(255,197,49,.15);border:2px solid var(--yellow);border-radius:12px;padding:10px 14px;font-weight:700;max-width:640px}
+@media (max-width:700px){.split{flex-direction:column}.side{width:auto;max-width:none;max-height:38vh}}
+</style>
+</head>
+<body>
+
+<!-- LANDING -->
+<section id="s-landing" class="screen center">
+  <div class="logo">Find the <span>Country!</span></div>
+  <div class="sub">A live geography game for your class</div>
+  <div class="card">
+    <button id="btn-host">Host a new game</button>
+    <div class="muted">— or join with a code —</div>
+    <div class="row"><input id="land-code" placeholder="GAME CODE" maxlength="6" style="text-transform:uppercase;text-align:center"><button class="alt" id="btn-land-join">Go</button></div>
+  </div>
+  <div class="note" id="file-note" style="display:none">You opened this page as a local file. Players can only join if the page is hosted online (e.g. GitHub Pages or Netlify), so they can open the same link.</div>
+</section>
+
+<!-- PLAYER: JOIN -->
+<section id="s-join" class="screen center">
+  <div class="logo">Find the <span>Country!</span></div>
+  <div class="card">
+    <div class="muted">Game code <b id="join-code" style="color:#fff"></b></div>
+    <input id="join-name" placeholder="Your name" maxlength="20" autocomplete="off">
+    <button id="btn-join">Join game</button>
+    <div class="err" id="join-err"></div>
+  </div>
+</section>
+
+<!-- PLAYER: WAITING -->
+<section id="s-wait" class="screen center">
+  <div class="logo" style="font-size:56px">You're in!</div>
+  <div class="card" style="align-items:center">
+    <div class="big" style="font-size:34px" id="wait-name"></div>
+    <div class="muted" id="wait-msg">Waiting for the host to start the game…</div>
+  </div>
+  <div class="sub">See your name on the big screen?</div>
+</section>
+
+<!-- PLAYER: GAME -->
+<section id="s-play" class="screen game">
+  <div class="topbar">
+    <div class="pill" id="p-round">1/10</div>
+    <div class="q"><small>Find this country</small><div class="big" id="p-country">—</div></div>
+    <div class="hearts" id="p-hearts">❤️❤️❤️</div>
+  </div>
+  <div class="timer"><i id="p-timer"></i></div>
+  <div class="mapwrap pick" id="p-map">
+    <div class="toast" id="p-toast"></div>
+    <div class="zoomctl"><button data-z="1.6">+</button><button data-z="0.625">−</button></div>
+    <div class="overlay" id="p-over"><div class="result" id="p-result"></div></div>
+  </div>
+</section>
+
+<!-- PLAYER: END -->
+<section id="s-pend" class="screen center">
+  <div class="logo" style="font-size:56px">Game over!</div>
+  <div class="card" style="align-items:center" id="pend-card"></div>
+</section>
+
+<!-- HOST: LOBBY -->
+<section id="s-hlobby" class="screen lobby">
+  <div class="logo" style="font-size:52px">Find the <span>Country!</span></div>
+  <div class="joinbox">
+    <div class="qr" id="h-qr"></div>
+    <div style="text-align:left;display:flex;flex-direction:column;gap:6px">
+      <div class="lbl">Join at</div>
+      <div class="link" id="h-link">connecting…</div>
+      <div class="lbl" style="margin-top:6px">Game code</div>
+      <div class="code" id="h-code">······</div>
+    </div>
+  </div>
+  <div class="err" id="h-err"></div>
+  <div class="settings">
+    <label>Rounds<select id="set-rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+    <label>Time per country<select id="set-time"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option></select></label>
+    <label>Difficulty<select id="set-diff"><option value="easy">Easy</option><option value="mixed" selected>Mixed</option><option value="hard">Hard</option></select></label>
+    <button id="btn-start" disabled>Start game</button>
+  </div>
+  <div class="big" style="font-size:28px"><span id="h-count">0</span> players</div>
+  <div class="chips" id="h-chips"></div>
+</section>
+
+<!-- HOST: GAME -->
+<section id="s-hgame" class="screen game">
+  <div class="topbar">
+    <div class="pill" id="h-round">1/10</div>
+    <div class="q"><small id="h-qlabel">Find this country</small><div class="big" id="h-country">—</div></div>
+    <div class="pill" id="h-time">20</div>
+  </div>
+  <div class="timer"><i id="h-timer"></i></div>
+  <div class="split">
+    <div class="mapwrap" id="h-map">
+      <div class="zoomctl"><button data-z="1.6">+</button><button data-z="0.625">−</button></div>
+    </div>
+    <div class="side" id="h-side"></div>
+  </div>
+</section>
+
+<!-- HOST: END -->
+<section id="s-hend" class="screen center">
+  <div class="logo" style="font-size:60px">🏆 Winners 🏆</div>
+  <div class="podium" id="h-podium"></div>
+  <div class="board" id="h-final" style="width:min(520px,100%)"></div>
+  <button id="btn-again">Play again</button>
+</section>
+
+<script>
+"use strict";
+/* ---------------- data ---------------- */
+const EASY = ["Russia","Canada","United States of America","Brazil","Australia","China","India","Argentina","Mexico","Greenland","France","Germany","Spain","Italy","United Kingdom","Japan","Egypt","South Africa","Ukraine","Turkey","Norway","Sweden","Saudi Arabia","Kazakhstan","Indonesia","Poland","Mongolia","Iran","Chile","Peru","Nigeria","Algeria","Portugal","Finland","New Zealand"];
+const HARD = ["Colombia","Venezuela","Bolivia","Paraguay","Uruguay","Ecuador","Cuba","Iceland","Ireland","Greece","Romania","Hungary","Austria","Switzerland","Czechia","Belarus","Netherlands","Belgium","Denmark","Serbia","Bulgaria","Croatia","Slovakia","Lithuania","Latvia","Estonia","Moldova","Georgia","Iraq","Syria","Yemen","Oman","Afghanistan","Pakistan","Uzbekistan","Turkmenistan","Nepal","Bangladesh","Sri Lanka","Myanmar","Thailand","Vietnam","Laos","Cambodia","Malaysia","Philippines","South Korea","North Korea","Papua New Guinea","Morocco","Libya","Tunisia","Mali","Niger","Chad","Sudan","Ethiopia","Somalia","Kenya","Tanzania","Angola","Namibia","Botswana","Zambia","Zimbabwe","Mozambique","Madagascar","Cameroon","Ghana","Dem. Rep. Congo","Senegal","Mauritania"];
+const DISPLAY = {"United States of America":"United States","Dem. Rep. Congo":"DR Congo","Central African Rep.":"Central African Republic","Bosnia and Herz.":"Bosnia and Herzegovina","S. Sudan":"South Sudan","Dominican Rep.":"Dominican Republic","Eq. Guinea":"Equatorial Guinea","Solomon Is.":"Solomon Islands","Falkland Is.":"Falkland Islands","W. Sahara":"Western Sahara","N. Cyprus":"Northern Cyprus","Fr. S. Antarctic Lands":"French Southern Lands","eSwatini":"Eswatini"};
+const dn = n => DISPLAY[n] || n;
+const TOPO = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+const PREFIX = "findcountry-class-";
+const MULT = [1, 0.6, 0.3];
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+function show(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on", s.id===id)); }
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function cleanName(s){ return String(s||"").replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g,"").trim().slice(0,20); }
+function randCode(){ const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s=""; for(let i=0;i<6;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+function points(correct, attempts, timeMs, dur){ if(!correct) return 0; const t=Math.min(Math.max(timeMs,0),dur); return Math.round(1000*(1-0.5*t/dur)*MULT[attempts-1]); }
+
+let world = null;
+async function loadWorld(){
+  if(world) return world;
+  const topo = await fetch(TOPO).then(r=>r.json());
+  world = topojson.feature(topo, topo.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
+  return world;
+}
+
+/* ---------------- map ---------------- */
+function makeMap(container, onPick){
+  container.querySelectorAll("svg").forEach(s=>s.remove());
+  const w = container.clientWidth || 900, h = container.clientHeight || 500;
+  const svg = d3.select(container).insert("svg", ":first-child").attr("viewBox", `0 0 ${w} ${h}`).attr("preserveAspectRatio","xMidYMid meet");
+  const proj = d3.geoNaturalEarth1().fitExtent([[10,10],[w-10,h-10]], {type:"FeatureCollection", features:world});
+  const path = d3.geoPath(proj);
+  const g = svg.append("g");
+  const paths = g.selectAll("path").data(world).join("path").attr("class","c").attr("d", path);
+  if(onPick) paths.on("click", (ev,d)=>onPick(d.properties.name, d3.select(ev.currentTarget)));
+  const zoom = d3.zoom().scaleExtent([1,14]).translateExtent([[0,0],[w,h]]).on("zoom", ev=>g.attr("transform", ev.transform));
+  svg.call(zoom).on("dblclick.zoom", null);
+  container.querySelectorAll(".zoomctl button").forEach(b=>{ b.onclick = ()=>svg.transition().duration(250).call(zoom.scaleBy, +b.dataset.z); });
+  return {
+    mark(name, cls){ paths.filter(d=>d.properties.name===name).classed(cls,true).raise(); },
+    reset(){ paths.attr("class","c"); svg.call(zoom.transform, d3.zoomIdentity); },
+    focus(name){
+      const f = world.find(d=>d.properties.name===name); if(!f) return;
+      const [[x0,y0],[x1,y1]] = path.bounds(f);
+      const k = Math.max(1, Math.min(6, 0.45/Math.max((x1-x0)/w,(y1-y0)/h)));
+      svg.transition().duration(900).call(zoom.transform, d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2));
+    }
+  };
+}
+
+/* ---------------- routing ---------------- */
+const params = new URLSearchParams(location.search);
+const urlCode = (params.get("game")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+if(location.protocol==="file:") $("#file-note").style.display="block";
+loadWorld().catch(()=>{});
+if(urlCode){ $("#join-code").textContent=urlCode; show("s-join"); setTimeout(()=>$("#join-name").focus(),100); }
+else show("s-landing");
+
+$("#btn-land-join").onclick = ()=>{ const c=$("#land-code").value.toUpperCase().replace(/[^A-Z0-9]/g,""); if(c) location.search="?game="+c; };
+$("#land-code").addEventListener("keydown", e=>{ if(e.key==="Enter") $("#btn-land-join").click(); });
+$("#btn-host").onclick = startHost;
+
+/* =====================================================================
+   PLAYER
+   ===================================================================== */
+const P = { peer:null, conn:null, name:"", pid:null, map:null, round:null, tries:0, done:false, raf:0, deadline:0, startT:0 };
+try{ P.pid = localStorage.getItem("fc-pid"); if(!P.pid){ P.pid = Math.random().toString(36).slice(2,12); localStorage.setItem("fc-pid", P.pid); } }catch(e){ P.pid = Math.random().toString(36).slice(2,12); }
+try{ $("#join-name").value = localStorage.getItem("fc-name")||""; }catch(e){}
+
+$("#btn-join").onclick = joinGame;
+$("#join-name").addEventListener("keydown", e=>{ if(e.key==="Enter") joinGame(); });
+
+function joinGame(){
+  const name = cleanName($("#join-name").value);
+  if(!name){ $("#join-err").textContent="Please type your name."; return; }
+  P.name = name; try{ localStorage.setItem("fc-name", name); }catch(e){}
+  $("#btn-join").disabled = true; $("#join-err").textContent = "Connecting…";
+  if(P.peer){ try{P.peer.destroy();}catch(e){} }
+  P.peer = new Peer();
+  P.peer.on("open", ()=>{
+    const conn = P.peer.connect(PREFIX+urlCode, {reliable:true});
+    P.conn = conn;
+    const t = setTimeout(()=>{ if(!conn.open){ $("#join-err").textContent="Could not reach the game. Check the code and try again."; $("#btn-join").disabled=false; } }, 12000);
+    conn.on("open", ()=>{ clearTimeout(t); conn.send({t:"join", pid:P.pid, name:P.name}); });
+    conn.on("data", onPlayerMsg);
+    conn.on("close", ()=>{ $("#join-err").textContent="Disconnected from the game. Tap Join to reconnect."; $("#btn-join").disabled=false; stopTimer(); show("s-join"); });
+  });
+  P.peer.on("error", err=>{
+    $("#btn-join").disabled=false;
+    $("#join-err").textContent = err.type==="peer-unavailable" ? "Game not found. Is the host's page still open?" : "Connection problem ("+err.type+"). Try again.";
+    show("s-join");
+  });
+}
+
+function onPlayerMsg(m){
+  if(!m || typeof m!=="object") return;
+  if(m.t==="welcome"){
+    $("#join-err").textContent=""; $("#wait-name").textContent = P.name;
+    $("#wait-msg").textContent = m.phase==="lobby" ? "Waiting for the host to start the game…" : "Game in progress — you'll join at the next country!";
+    show("s-wait");
+  }
+  else if(m.t==="lobby"){ $("#wait-msg").textContent="Waiting for the host to start the game…"; show("s-wait"); }
+  else if(m.t==="round") startPlayerRound(m);
+  else if(m.t==="reveal") playerReveal(m);
+  else if(m.t==="end") playerEnd(m);
+}
+
+function startPlayerRound(m){
+  show("s-play");
+  if(!world){ loadWorld().then(()=>startPlayerRound(m)); return; }
+  if(!P.map) P.map = makeMap($("#p-map"), playerPick); else P.map.reset();
+  P.round = m; P.tries = 0; P.done = false;
+  $("#p-round").textContent = (m.round+1)+"/"+m.total;
+  $("#p-country").textContent = dn(m.target);
+  renderHearts();
+  $("#p-over").classList.remove("on");
+  $("#p-map").classList.add("pick");
+  P.startT = performance.now() - (m.duration*1000 - m.remaining);
+  P.deadline = performance.now() + m.remaining;
+  stopTimer(); tick();
+}
+function tick(){
+  const dur = P.round.duration*1000;
+  const left = Math.max(0, P.deadline - performance.now());
+  $("#p-timer").style.transform = `scaleX(${left/dur})`;
+  if(left<=0){ if(!P.done) finishPlayer(false); return; }
+  P.raf = requestAnimationFrame(tick);
+}
+function stopTimer(){ cancelAnimationFrame(P.raf); }
+function renderHearts(){ $("#p-hearts").textContent = "❤️".repeat(3-P.tries) + "🖤".repeat(P.tries); }
+function toast(text, cls){ const t=$("#p-toast"); t.textContent=text; t.className="toast show "+cls; clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1300); }
+
+function playerPick(name){
+  if(P.done || !P.round) return;
+  P.tries++;
+  renderHearts();
+  if(name===P.round.target){ P.map.mark(name,"right"); toast("✓ "+dn(name), "good"); finishPlayer(true); }
+  else{
+    P.map.mark(name,"wrong"); toast("✗ That's "+dn(name), "bad");
+    if(P.tries>=3) finishPlayer(false);
+  }
+}
+function finishPlayer(correct){
+  P.done = true; stopTimer();
+  $("#p-map").classList.remove("pick");
+  const timeMs = Math.round(performance.now() - P.startT);
+  const dur = P.round.duration*1000;
+  const pts = points(correct, P.tries, timeMs, dur);
+  try{ P.conn.send({t:"answer", round:P.round.round, correct, attempts:Math.max(1,P.tries), timeMs}); }catch(e){}
+  const r = $("#p-result"); r.replaceChildren();
+  if(correct){ r.append(el("div","big good-t","Correct!"), el("div","pts","+"+pts), el("div","muted",(timeMs/1000).toFixed(1)+" s · attempt "+P.tries+" of 3")); }
+  else{ r.append(el("div","big bad-t", P.tries>=3 ? "Out of tries" : "Time's up!"), el("div","muted","Wait for the answer…")); }
+  r.append(el("div","muted","Waiting for the others…"));
+  setTimeout(()=>$("#p-over").classList.add("on"), correct?700:900);
+}
+function playerReveal(m){
+  if(!P.map || !world) return;
+  stopTimer(); P.done = true;
+  $("#p-map").classList.remove("pick");
+  P.map.mark(m.target,"target"); P.map.focus(m.target);
+  $("#p-timer").style.transform="scaleX(0)";
+  const r = $("#p-result"); r.replaceChildren();
+  r.append(el("div","muted","It was"), el("div","big",dn(m.target)));
+  r.append(el("div","pts", m.points>0 ? "+"+m.points : "+0"));
+  r.append(el("div","", "Total: "+m.score+" pts"));
+  r.append(el("div","big", "#"+m.rank+" of "+m.players));
+  $("#p-over").classList.remove("on");
+  setTimeout(()=>$("#p-over").classList.add("on"), 1600);
+}
+function playerEnd(m){
+  stopTimer(); show("s-pend");
+  const c = $("#pend-card"); c.replaceChildren();
+  const medal = m.rank===1?"🥇":m.rank===2?"🥈":m.rank===3?"🥉":"🌍";
+  c.append(el("div","logo",medal), el("div","big","Place #"+m.rank+" of "+m.players), el("div","pts",m.score+" pts"), el("div","muted","Thanks for playing, "+P.name+"!"));
+}
+
+/* =====================================================================
+   HOST
+   ===================================================================== */
+const H = { peer:null, code:"", players:new Map(), phase:"lobby", round:-1, order:[], dur:20, total:10, answers:new Map(), timer:null, raf:0, map:null, roundStart:0, last:[] };
+
+function startHost(){
+  show("s-hlobby");
+  H.code = randCode();
+  openHostPeer();
+}
+function openHostPeer(){
+  H.peer = new Peer(PREFIX+H.code);
+  H.peer.on("open", ()=>{
+    const link = location.origin + location.pathname + "?game=" + H.code;
+    $("#h-link").textContent = link.replace(/^https?:\/\//,"");
+    $("#h-code").textContent = H.code;
+    $("#h-err").textContent = "";
+    try{ const q=qrcode(0,"M"); q.addData(link); q.make(); $("#h-qr").innerHTML = q.createSvgTag(4,2); }catch(e){}
+  });
+  H.peer.on("connection", conn=>{
+    conn.on("data", m=>hostMsg(conn,m));
+    conn.on("close", ()=>{ for(const p of H.players.values()) if(p.conn===conn){ p.online=false; if(H.phase==="lobby") H.players.delete(p.pid); } renderLobby(); });
+  });
+  H.peer.on("error", err=>{
+    if(err.type==="unavailable-id"){ H.code=randCode(); try{H.peer.destroy();}catch(e){} openHostPeer(); return; }
+    $("#h-err").textContent = "Connection problem: "+err.type;
+  });
+  H.peer.on("disconnected", ()=>{ try{ H.peer.reconnect(); }catch(e){} });
+}
+function send(p, msg){ try{ if(p.conn && p.conn.open) p.conn.send(msg); }catch(e){} }
+function broadcast(msg){ for(const p of H.players.values()) send(p,msg); }
+
+function hostMsg(conn, m){
+  if(!m || typeof m!=="object") return;
+  if(m.t==="join"){
+    const pid = String(m.pid||"").slice(0,20) || Math.random().toString(36).slice(2);
+    let name = cleanName(m.name) || "Player";
+    // avoid duplicate names
+    const taken = [...H.players.values()].filter(p=>p.pid!==pid).map(p=>p.name);
+    let n=2, base=name; while(taken.includes(name)) name = base.slice(0,17)+" "+(n++);
+    let p = H.players.get(pid);
+    if(p){ p.conn=conn; p.online=true; p.name=name; }
+    else { p = {pid, name, score:0, conn, online:true, last:0}; H.players.set(pid,p); }
+    send(p, {t:"welcome", phase:H.phase});
+    if(H.phase==="round"){ const remaining = H.dur*1000 - (performance.now()-H.roundStart); if(remaining>1500 && !H.answers.has(pid)) send(p, {t:"round", round:H.round, total:H.total, target:H.order[H.round], duration:H.dur, remaining:Math.round(remaining)}); }
+    renderLobby(); renderHostSide();
+  }
+  else if(m.t==="answer"){
+    const p = [...H.players.values()].find(x=>x.conn===conn);
+    if(!p || H.phase!=="round" || m.round!==H.round || H.answers.has(p.pid)) return;
+    const attempts = Math.min(3, Math.max(1, m.attempts|0));
+    const timeMs = Math.min(Math.max(+m.timeMs||0, 0), H.dur*1000);
+    const pts = points(!!m.correct, attempts, timeMs, H.dur*1000);
+    H.answers.set(p.pid, {correct:!!m.correct, attempts, timeMs, pts});
+    p.score += pts; p.last = pts;
+    renderHostSide();
+    const online = [...H.players.values()].filter(x=>x.online);
+    if(online.every(x=>H.answers.has(x.pid))) setTimeout(endRound, 600);
+  }
+}
+
+function renderLobby(){
+  const list = [...H.players.values()];
+  $("#h-count").textContent = list.filter(p=>p.online).length;
+  const chips = $("#h-chips"); chips.replaceChildren(...list.map(p=>el("div","chip"+(p.online?"":" off"), p.name)));
+  $("#btn-start").disabled = list.filter(p=>p.online).length===0;
+}
+
+$("#btn-start").onclick = async ()=>{
+  await loadWorld();
+  const names = new Set(world.map(f=>f.properties.name));
+  const diff = $("#set-diff").value;
+  const pool = (diff==="easy"?EASY: diff==="hard"?HARD: EASY.concat(HARD)).filter(n=>names.has(n));
+  H.total = Math.min(+$("#set-rounds").value, pool.length);
+  H.dur = +$("#set-time").value;
+  H.order = shuffle(pool).slice(0, H.total);
+  for(const p of H.players.values()){ p.score=0; p.last=0; }
+  H.round = -1;
+  show("s-hgame");
+  H.map = makeMap($("#h-map"), null);
+  nextRound();
+};
+
+function nextRound(){
+  H.round++;
+  if(H.round>=H.total){ endGame(); return; }
+  H.phase = "round"; H.answers = new Map();
+  for(const p of H.players.values()) p.last = 0;
+  H.map.reset();
+  $("#h-round").textContent = (H.round+1)+"/"+H.total;
+  $("#h-qlabel").textContent = "Find this country";
+  $("#h-country").textContent = dn(H.order[H.round]);
+  H.roundStart = performance.now();
+  broadcast({t:"round", round:H.round, total:H.total, target:H.order[H.round], duration:H.dur, remaining:H.dur*1000});
+  clearTimeout(H.timer); H.timer = setTimeout(endRound, H.dur*1000 + 1200);
+  cancelAnimationFrame(H.raf); hostTick();
+  renderHostSide();
+}
+function hostTick(){
+  const left = Math.max(0, H.dur*1000 - (performance.now()-H.roundStart));
+  $("#h-timer").style.transform = `scaleX(${left/(H.dur*1000)})`;
+  $("#h-time").textContent = Math.ceil(left/1000);
+  if(left>0 && H.phase==="round") H.raf = requestAnimationFrame(hostTick);
+}
+function ranking(){ return [...H.players.values()].sort((a,b)=>b.score-a.score); }
+
+function endRound(){
+  if(H.phase!=="round") return;
+  H.phase = "reveal"; clearTimeout(H.timer); cancelAnimationFrame(H.raf);
+  $("#h-timer").style.transform="scaleX(0)"; $("#h-time").textContent="0";
+  const target = H.order[H.round];
+  $("#h-qlabel").textContent = "The answer was";
+  H.map.mark(target,"target"); H.map.focus(target);
+  const rk = ranking();
+  rk.forEach((p,i)=>send(p, {t:"reveal", target, points:p.last, score:p.score, rank:i+1, players:rk.length}));
+  renderHostSide();
+}
+function endGame(){
+  H.phase = "end";
+  const rk = ranking();
+  rk.forEach((p,i)=>send(p, {t:"end", rank:i+1, players:rk.length, score:p.score}));
+  show("s-hend");
+  const pod = $("#h-podium"); pod.replaceChildren();
+  [[1,"p2"],[0,"p1"],[2,"p3"]].forEach(([i,cls])=>{ const p=rk[i]; if(!p) return; const d=el("div","p "+cls); d.append(el("div","nm",p.name), el("div","muted",p.score+" pts"), el("div","blk",String(i+1))); pod.append(d); });
+  const fin = $("#h-final"); fin.replaceChildren(...rk.slice(3).map((p,i)=>boardRow(i+4,p.name,p.score+" pts")));
+}
+$("#btn-again").onclick = ()=>{ H.phase="lobby"; for(const [k,p] of H.players) if(!p.online) H.players.delete(k); broadcast({t:"lobby"}); renderLobby(); show("s-hlobby"); };
+
+function boardRow(rank, name, right, plus){
+  const r = el("div","r"); r.append(el("span","rk",String(rank)), el("span","n",name));
+  if(plus!=null) r.append(el("span","plus"+(plus>0?"":" z"), "+"+plus));
+  r.append(el("span","",right)); return r;
+}
+function renderHostSide(){
+  if(H.phase!=="round" && H.phase!=="reveal") return;
+  const side = $("#h-side"); side.replaceChildren();
+  const online = [...H.players.values()].filter(p=>p.online);
+  if(H.phase==="round"){
+    side.append(el("div","muted","Answered"), el("div","answered", H.answers.size+" / "+online.length));
+    const b = el("div","board");
+    ranking().forEach((p,i)=>{ const a=H.answers.get(p.pid); b.append(boardRow(i+1, p.name, a ? (a.correct?"✓":"✗") : "…")); });
+    side.append(b);
+    const btn = el("button","ghost","Skip / end round"); btn.onclick=endRound; side.append(btn);
+  } else {
+    side.append(el("h3","","Leaderboard"));
+    const b = el("div","board");
+    ranking().forEach((p,i)=>b.append(boardRow(i+1, p.name, p.score+"", p.last)));
+    side.append(b);
+    const btn = el("button","", H.round+1>=H.total ? "Show winners 🏆" : "Next country ▶"); btn.onclick=nextRound; side.append(btn);
+  }
+}
+window.addEventListener("beforeunload", e=>{ if(H.peer && H.phase!=="lobby" && H.phase!=="end"){ e.preventDefault(); e.returnValue=""; } });
+</script>
+</body>
+</html>
