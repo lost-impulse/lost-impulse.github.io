@@ -344,7 +344,7 @@ let world = null;
 async function loadWorld(){
   if(world) return world;
   const topo = await fetch(TOPO).then(r=>r.json());
-  // Crimea is Ukraine: move its polygon from Russia to Ukraine and dissolve the border
+  // Crimea is Ukraine: move its polygon from Russia to Ukraine
   try{
     const geoms = topo.objects.countries.geometries;
     const ru = geoms.find(g=>g.properties.name==="Russia"), ua = geoms.find(g=>g.properties.name==="Ukraine");
@@ -352,11 +352,8 @@ async function loadWorld(){
     const i = ru.arcs.findIndex(poly=>d3.geoContains(topojson.feature(topo,{type:"Polygon",arcs:poly}), simferopol));
     if(i>=0){
       const crimea = ru.arcs.splice(i,1)[0];
-      const uaShape = topojson.merge(topo, [ua, {type:"Polygon", arcs:crimea}]);
-      world = topojson.feature(topo, topo.objects.countries).features
-        .filter(f=>f.properties.name!=="Antarctica")
-        .map(f=>f.properties.name==="Ukraine" ? {type:"Feature", id:f.id, properties:f.properties, geometry:uaShape} : f);
-      return world;
+      ua.arcs = ua.type==="Polygon" ? [ua.arcs, crimea] : ua.arcs.concat([crimea]);
+      ua.type = "MultiPolygon";
     }
   }catch(e){}
   world = topojson.feature(topo, topo.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
