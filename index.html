@@ -754,6 +754,7 @@ $("#btn-start").onclick = async ()=>{
   H.order = shuffle(pool).slice(0, H.total);
   for(const p of H.players.values()){ p.score=0; p.last=0; p.correct=0; p.prevRank=999; }
   H.mode = "classic"; H.g++; H.round = -1;
+  $("#h-bbar .switch").style.visibility = "visible";
   $("#h-bbar").style.display = "flex";
   nextRound();
 };
@@ -843,6 +844,7 @@ function startContHost(){
   for(const p of H.players.values()){ p.cdone=0; p.cmist=0; p.cms=0; p.cfin=false; }
   H.g++; H.phase = "cintro";
   $("#h-bbar").style.display = "flex"; $("#bb-round").textContent = cont.name;
+  $("#h-bbar .switch").style.visibility = "hidden";
   broadcast({t:"cstart", cont:H.cont, order:H.order}, true);
   showIntro(0,0,null,{top:"Continent challenge", prompt:"Find every country in", big:cont.name});
   setNext(null);
