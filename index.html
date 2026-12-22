@@ -391,7 +391,11 @@ function makeMap(container, onPick, opt){
 }
 
 /* ---------------- network (relay over WebSocket, port 443) ---------------- */
-const RELAYS = ["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net"];
+const RELAYS = ["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom","wss://relay.nostr.band","wss://offchain.pub"];
+// correct for a wrong device clock: relays drop events whose timestamp is far off
+let clockOffset = 0;
+fetch(location.href.split("#")[0], {method:"HEAD", cache:"no-store"}).then(r=>{ const d = Date.parse(r.headers.get("date")); if(d) clockOffset = d - Date.now(); }).catch(()=>{});
+const nowSec = () => Math.floor((Date.now()+clockOffset)/1000);
 const KIND = 25050; // ephemeral: relays forward, never store
 class Bus{
   constructor(){ this.sk = NostrTools.generateSecretKey(); this.topics = new Set(); this.handlers = []; this.seen = new Set(); this.socks = []; }
@@ -412,7 +416,8 @@ class Bus{
     };
     go();
   }
-  req(ws){ if(ws && ws.readyState===1 && this.topics.size) ws.send(JSON.stringify(["REQ","fc",{kinds:[KIND],"#t":[...this.topics],since:Math.floor(Date.now()/1000)-5}])); }
+  req(ws){ if(ws && ws.readyState===1 && this.topics.size) ws.send(JSON.stringify(["REQ","fc",{kinds:[KIND],"#t":[...this.topics]}])); }
+  openCount(){ return this.socks.filter(ws=>ws && ws.readyState===1).length; }
   subscribe(list){ list.forEach(t=>this.topics.add(t)); this.socks.forEach(ws=>this.req(ws)); }
   onMessage(fn){ this.handlers.push(fn); }
   raw(d){
@@ -426,7 +431,7 @@ class Bus{
     this.handlers.forEach(h=>h(topic,data));
   }
   publish(topic,msg){
-    let ev; try{ ev=NostrTools.finalizeEvent({kind:KIND,created_at:Math.floor(Date.now()/1000),tags:[["t",topic]],content:JSON.stringify(msg)}, this.sk); }catch(e){ return; }
+    let ev; try{ ev=NostrTools.finalizeEvent({kind:KIND,created_at:nowSec(),tags:[["t",topic]],content:JSON.stringify(msg)}, this.sk); }catch(e){ return; }
     const out=JSON.stringify(["EVENT",ev]);
     this.socks.forEach(ws=>{ if(ws && ws.readyState===1) try{ ws.send(out); }catch(e){} });
   }
@@ -507,8 +512,16 @@ function joinGame(){
   const up = T(urlCode,"up");
   const hello = ()=>pub(P.client, up, {t:"join", pid:P.pid, name:P.name});
   const go = ()=>{
-    hello(); setTimeout(()=>{ if(!P.welcomed) hello(); }, 2500); setTimeout(()=>{ if(!P.welcomed) hello(); }, 5000);
-    setTimeout(()=>{ if(!P.welcomed){ $("#join-err").textContent="Game not found. Check the PIN and make sure the host's page is open."; $("#btn-join").disabled=false; } }, 9000);
+    hello();
+    let tries = 0;
+    clearInterval(P.retry);
+    P.retry = setInterval(()=>{
+      if(P.welcomed){ clearInterval(P.retry); return; }
+      tries++;
+      $("#join-err").textContent = "Connecting… ("+P.client.openCount()+" servers)";
+      if(tries<=8) hello();
+      else { clearInterval(P.retry); $("#join-err").textContent="Game not found. Check the PIN ("+urlCode+") and make sure the host's page is open, then try again."; $("#btn-join").disabled=false; }
+    }, 2500);
   };
   if(P.client){ go(); return; }
   const bus = new Bus();
